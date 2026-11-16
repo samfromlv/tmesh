@@ -1340,6 +1340,11 @@ namespace TBot
             {
                 return OkToMqttStatus.True;
             }
+            else if (decoded.Portnum == PortNum.MapReportApp)
+            {
+                // Firmware never sets ok to mqtt flag on map reports, they are always ok to mqtt
+                return OkToMqttStatus.True;
+            }
             else if (decoded.Portnum == PortNum.PositionApp)
             {
                 return OkToMqttStatus.False_IsPosition;
