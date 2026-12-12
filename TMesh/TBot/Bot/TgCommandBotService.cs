@@ -291,7 +291,7 @@ namespace TBot.Bot
                             }
                         }
 
-                        var fromGatewayId = "All gateways";
+                        var fromGatewayId = "All registered gateways";
                         if (chatSession.ForceGatewayId != null)
                         {
                             var gateways = await registrationService.GetGatewaysCached();
@@ -537,8 +537,8 @@ namespace TBot.Bot
             await botClient.SendMessage(chatId,
                  $"TMesh server uplinks packets to other services{uplinkLinkStrMd}.\n\n" +
                  "Please choose if you allow TMesh to uplink packets where ok\\_to\\_mqtt flag is false or unknown.\n\n" +
-                 "*default* - allow to uplink packets where ok\\_to\\_mqtt flag is false or unknown, except location packets. Packets are uplinked encrypted, so privacy is not affected. This mode allows other services to implement better tools for the network.\n\n" + 
-                 "*strict* - only allow to uplink packets where ok\\_to\\_mqtt flag is true or packet is encrypted with PKI and flag is unknown, same behavior as default Meshtastic firmware\n\n"+
+                 "*default* - allow to uplink packets where ok\\_to\\_mqtt flag is false or unknown, except location packets. Packets are uplinked encrypted, so privacy is not affected. This mode allows other services to implement better tools for the network.\n\n" +
+                 "*strict* - only allow to uplink packets where ok\\_to\\_mqtt flag is true or packet is encrypted with PKI and flag is unknown, same behavior as default Meshtastic firmware\n\n" +
                  "Please reply with *default* or *strict*",
                  parseMode: ParseMode.Markdown);
             return TgResult.Ok;
@@ -2233,7 +2233,7 @@ namespace TBot.Bot
                          recipient,
                          $"❌ Chat with {chatName} is ended",
                          replyToMessageId: null,
-                         relayGatewayId: gatewayId,
+                         relayGatewayIds: gatewayId.HasValue ? new List<long> { gatewayId.Value } : null,
                          hopLimit: int.MaxValue);
                 }
             }
@@ -2367,80 +2367,171 @@ namespace TBot.Bot
             {
                 await botClient.SendMessage(chatId,
                     "Please provide a channel name and your gateway id to start a chat with public channel.\n" +
-                    "Syntax: /chat_public_channel <channel_name> <gateway_id>\n" +
+                    "Syntax: /chat_public_channel <channel_name> [<gateway_id>|all [<preferred_gateway_id>]]\n" +
                     "Examples:\n" +
                     "• /chat_public_channel MediumFast !aa001122\n" +
                     "Where 'MediumFast' name is Meshtastic public channel name, !aa001122 is your gateway id.\n" +
-                    "Your are only allowed to use gateway IDs that you own.");
+                    "Your are only allowed to use gateway IDs that you own, use 'all' instead of <gateway_id> to send via all your gateways from this chat. preferred_gateway_id is optional allows to choose from wich virtual device messages are sent.");
                 return TgResult.Ok;
             }
 
             var channelName = segments[0];
             var gatewayIdText = segments[1];
+            var prefredGatewayIdStr = segments.Length > 2 ? segments[2] : null;
 
-            if (!MeshtasticService.TryParseDeviceId(gatewayIdText, out var gatewayId))
+            long? relayGatewaysChatId;
+            long? relayGatewayDeviceId;
+            int networkId;
+            VirtualGatewayDevice useVirtualDevice;
+
+            if (gatewayIdText.Equals("all", StringComparison.InvariantCultureIgnoreCase))
             {
-                await botClient.SendMessage(chatId,
-                    $"Invalid gateway ID format: '{gatewayIdText}'. The gateway ID can be decimal or hex (hex starts with ! or #).");
-                return TgResult.Ok;
+                long? preferedGwId = null;
+                if (!string.IsNullOrEmpty(prefredGatewayIdStr))
+                { 
+                    if (!MeshtasticService.TryParseDeviceId(prefredGatewayIdStr, out var prefGwId))
+                    {
+                        await botClient.SendMessage(chatId,
+                            $"Invalid preferred gateway ID format: '{prefredGatewayIdStr}'. The preferred gateway ID can be decimal or hex (hex starts with ! or #).");
+                        
+                        return TgResult.Ok;
+                    }
+                    preferedGwId = prefGwId;
+                }
+
+                var gwIds = await registrationService.GetGatewayIdsRegisteredInChat(chatId);
+                if (gwIds.Count == 0)
+                {
+                    await botClient.SendMessage(chatId,
+                        $"You don't have any registered gateways in this chat. Please register your gateway device first with /add_device and /promote_to_gateway commands.");
+                    return TgResult.Ok;
+                }
+
+                if (preferedGwId.HasValue && !gwIds.Contains(preferedGwId.Value))
+                {
+                    await botClient.SendMessage(chatId,
+                        $"Your preferred gateway with ID {MeshtasticService.GetMeshtasticNodeHexId(preferedGwId.Value)} is not registered in this chat. Please register your gateway device first with /add_device and /promote_to_gateway commands.");
+                    return TgResult.Ok;
+                }
+
+
+                VirtualGatewayDevice virtualDevice = null;
+
+                if (preferedGwId.HasValue)
+                {
+                    virtualDevice = await registrationService.GetGatewayVirtualDevice(preferedGwId.Value);
+                    if (virtualDevice?.PrivateKey == null)
+                    {
+                        await botClient.SendMessage(chatId,
+                            $"Your preferred gateway with ID {MeshtasticService.GetMeshtasticNodeHexId(preferedGwId.Value)} does not have a virtual device registered. Please remove and add the gateway to fix.");
+                        return TgResult.Ok;
+                    }
+                }
+                else
+                {
+                    foreach (var gwId in gwIds.OrderBy(id => id))
+                    {
+                        virtualDevice = await registrationService.GetGatewayVirtualDevice(gwId);
+                        if (virtualDevice?.PrivateKey != null)
+                        {
+                            break;
+                        }
+                    }
+                    if (virtualDevice?.PrivateKey == null)
+                    {
+                        await botClient.SendMessage(chatId,
+                            $"None of your gateways have a virtual device registered. Please remove and add the gateway to fix.");
+                        return TgResult.Ok;
+                    }
+                }
+
+                var gateway = await registrationService.GetDeviceAsync(virtualDevice.GatewayId);
+                if (gateway == null)
+                {
+                    await botClient.SendMessage(chatId,
+                        $"Gateway device with ID {MeshtasticService.GetMeshtasticNodeHexId(virtualDevice.GatewayId)} is not known to TMesh. The device needs to broadcast its Node info or send it directly to {_options.MeshtasticNodeNameLong} node using \"Exchange user information\".");
+                    return TgResult.Ok;
+                }
+
+                networkId = gateway.NetworkId;
+                relayGatewaysChatId = chatId;
+                relayGatewayDeviceId = null;
+                useVirtualDevice = virtualDevice;
+            }
+            else
+            {
+                if (!MeshtasticService.TryParseDeviceId(gatewayIdText, out var gatewayId))
+                {
+                    await botClient.SendMessage(chatId,
+                        $"Invalid gateway ID format: '{gatewayIdText}'. The gateway ID can be decimal or hex (hex starts with ! or #).");
+                    return TgResult.Ok;
+                }
+
+                if (!await registrationService.HasDeviceRegistrationAsync(chatId, gatewayId))
+                {
+                    await botClient.SendMessage(chatId,
+                        $"You don't have a registered gateway with ID {MeshtasticService.GetMeshtasticNodeHexId(gatewayId)} in this chat. Please register your gateway device first with /add_device and /promote_to_gateway commands.");
+                    return TgResult.Ok;
+                }
+
+                var gateway = await registrationService.GetDeviceAsync(gatewayId);
+
+                if (gateway == null)
+                {
+                    await botClient.SendMessage(chatId,
+                        $"Gateway device with ID {MeshtasticService.GetMeshtasticNodeHexId(gatewayId)} is not known to TMesh. The device needs to broadcast its Node info or send it directly to {_options.MeshtasticNodeNameLong} node using \"Exchange user information\".");
+                    return TgResult.Ok;
+                }
+
+                var gateways = await registrationService.GetGatewaysCached();
+
+                if (!gateways.ContainsKey(gateway.DeviceId))
+                {
+                    await botClient.SendMessage(chatId,
+                        $"Device with ID {MeshtasticService.GetMeshtasticNodeHexId(gatewayId)} is not a registered gateway. Please promote your device to gateway first with /promote_to_gateway command.");
+                    return TgResult.Ok;
+                }
+
+                var virtualDevice = await registrationService.GetGatewayVirtualDevice(gatewayId);
+                if (virtualDevice?.PrivateKey == null)
+                {
+                    await botClient.SendMessage(chatId,
+                        $"Gateway device with ID {MeshtasticService.GetMeshtasticNodeHexId(gatewayId)} does not have a virtual device registered. Please remove and add the gateway to fix.");
+                    return TgResult.Ok;
+                }
+
+                networkId = gateway.NetworkId;
+                relayGatewaysChatId = null;
+                relayGatewayDeviceId = gateway.DeviceId;
+                useVirtualDevice = virtualDevice;
             }
 
-            if (!await registrationService.HasDeviceRegistrationAsync(chatId, gatewayId))
-            {
-                await botClient.SendMessage(chatId,
-                    $"You don't have a registered gateway with ID {MeshtasticService.GetMeshtasticNodeHexId(gatewayId)} in this chat. Please register your gateway device first with /add_device and /promote_to_gateway commands.");
-                return TgResult.Ok;
-            }
-
-            var gateway = await registrationService.GetDeviceAsync(gatewayId);
-
-            if (gateway == null)
-            {
-                await botClient.SendMessage(chatId,
-                    $"Gateway device with ID {MeshtasticService.GetMeshtasticNodeHexId(gatewayId)} is not known to TMesh. The device needs to broadcast its Node info or send it directly to {_options.MeshtasticNodeNameLong} node using \"Exchange user information\".");
-                return TgResult.Ok;
-            }
-
-            var gateways = await registrationService.GetGatewaysCached();
-
-            if (!gateways.ContainsKey(gateway.DeviceId))
-            {
-                await botClient.SendMessage(chatId,
-                    $"Device with ID {MeshtasticService.GetMeshtasticNodeHexId(gatewayId)} is not a registered gateway. Please promote your device to gateway first with /promote_to_gateway command.");
-                return TgResult.Ok;
-            }
-
-            var publicChannels = await registrationService.GetPublicChannelsByNetworkAsync(gateway.NetworkId);
-            var publicChannel = publicChannels.FirstOrDefault(x => x.NetworkId == gateway.NetworkId && string.Equals(x.Name, channelName, StringComparison.InvariantCultureIgnoreCase));
+            var publicChannels = await registrationService.GetPublicChannelsByNetworkAsync(networkId);
+            var publicChannel = publicChannels.FirstOrDefault(x => x.NetworkId == networkId && string.Equals(x.Name, channelName, StringComparison.InvariantCultureIgnoreCase));
             if (publicChannel == null)
             {
-                var network = await registrationService.GetNetwork(gateway.NetworkId);
+                var network = await registrationService.GetNetwork(networkId);
 
                 await botClient.SendMessage(chatId,
                     $"Public channel '{channelName}' is not found in network '{network.Name}'. Please check the channel name and try again.");
                 return TgResult.Ok;
             }
 
-            var virtualDevice = await registrationService.GetGatewayVirtualDevice(gatewayId);
-            if (virtualDevice?.PrivateKey == null)
-            {
-                await botClient.SendMessage(chatId,
-                    $"Gateway device with ID {MeshtasticService.GetMeshtasticNodeHexId(gatewayId)} does not have a virtual device registered. Please remove and add the gateway to fix.");
-                return TgResult.Ok;
-            }
-
             await botCache.StartChatSession(chatId, new DeviceOrChannelId
             {
                 PublicChannelId = publicChannel.Id,
-                ImpersonateGatewayId = gateway.DeviceId,
-                ForceGatewayId = gateway.DeviceId
+                ImpersonateGatewayId = useVirtualDevice.GatewayId,
+                ForceGatewayId = relayGatewayDeviceId,
+                ForceAllGatewaysFromChatId = relayGatewaysChatId
             }, db);
 
-            var primaryChannel = await registrationService.GetNetworkPrimaryChannelCached(gateway.NetworkId);
-            meshtasticService.SendVirtualNodeInfo(virtualDevice, primaryChannel.Name, primaryChannel, int.MaxValue);
-            var fromName = $"{virtualDevice.Name} ({MeshtasticService.GetMeshtasticNodeHexId(virtualDevice.Id)})";
-            var gatewayName = $"{gateway.NodeName} ({MeshtasticService.GetMeshtasticNodeHexId(gateway.DeviceId)})";
-            await botClient.SendMessage(chatId, $"You are now chatting in channel '{publicChannel.Name}'. From device - {fromName} via gateway - {gatewayName}");
+            var primaryChannel = await registrationService.GetNetworkPrimaryChannelCached(networkId);
+            meshtasticService.SendVirtualNodeInfo(useVirtualDevice, primaryChannel.Name, primaryChannel, int.MaxValue);
+            var fromName = $"{useVirtualDevice.Name} ({MeshtasticService.GetMeshtasticNodeHexId(useVirtualDevice.Id)})";
+            var gatewayName = relayGatewayDeviceId.HasValue
+                ? $"{MeshtasticService.GetMeshtasticNodeHexId(relayGatewayDeviceId.Value)})"
+                : "all registered gateways from this chat";
+            await botClient.SendMessage(chatId, $"You are now chatting in channel '{publicChannel.Name}'. From device - {fromName} via {gatewayName}");
             return TgResult.Ok;
         }
 

@@ -207,13 +207,21 @@ namespace TBot.Bot
                         return false;
                     }
                 }
+
+                var relayGatewayIds = await GetChatSessionGatewayIds(activeSession);
+                if (relayGatewayIds != null && relayGatewayIds.Count == 0)
+                {
+                    await StopChatSessionDueMissingImpersonatedDevice(chatId);
+                    return false;
+                }
+
                 EnsureMeshSenderCreated().SendMeshtasticMessageReactions(
                    [recipient],
                    chatId,
                    msgId,
                    emjText,
                    impersonateDevice: impersonateDevice,
-                   forceRelayGatewayId: activeSession.ForceGatewayId);
+                   forceRelayGatewayIds: relayGatewayIds);
 
                 return true;
             }
@@ -232,6 +240,22 @@ namespace TBot.Bot
                 $"{trimmedUserName}{emojis}");
 
             return true;
+        }
+
+        private async Task<List<long>> GetChatSessionGatewayIds(DeviceOrChannelId activeSession)
+        {
+            if (activeSession.ForceGatewayId.HasValue)
+            {
+                return new List<long> { activeSession.ForceGatewayId.Value };
+            }
+
+            if (activeSession.ForceAllGatewaysFromChatId.HasValue)
+            {
+                var gateways = await registrationService.GetGatewayIdsRegisteredInChat(activeSession.ForceAllGatewaysFromChatId.Value);
+                return gateways;
+            }
+
+            return null;
         }
 
         private async Task StopChatSessionDueMissingImpersonatedDevice(long chatId)
@@ -357,7 +381,7 @@ namespace TBot.Bot
                         recipient,
                         $"❌ Chat with {chatName} is ended",
                         replyToMessageId: null,
-                        relayGatewayId: gatewayId,
+                        relayGatewayIds: gatewayId.HasValue ? new List<long> { gatewayId.Value } : null,
                         hopLimit: int.MaxValue);
                 }
             }
@@ -411,7 +435,7 @@ namespace TBot.Bot
                       device.PublicKey,
                       "✅ Chat request approved. You can send messages.",
                       replyToMessageId: null,
-                      relayGatewayId: null,
+                      relayGatewayIds: null,
                       hopLimit: int.MaxValue);
             }
             else
@@ -443,7 +467,7 @@ namespace TBot.Bot
                     MeshtasticService.GetNextMeshtasticMessageId(),
                       "✅ Chat request approved. You can send messages.",
                       replyToMessageId: null,
-                      relayGatewayId: null,
+                      relayGatewayIds: null,
                       hopLimit: int.MaxValue,
                       channel);
             }
@@ -533,6 +557,13 @@ namespace TBot.Bot
                     }
                 }
 
+                var relayGatewayIds = await GetChatSessionGatewayIds(activeSession);
+                if (relayGatewayIds != null && relayGatewayIds.Count == 0)
+                {
+                    await StopChatSessionDueMissingImpersonatedDevice(chatId);
+                    return;
+                }
+
                 var status = await EnsureMeshSenderCreated().SendAndTrackMeshtasticMessages(
                     [recipient],
                     chatId,
@@ -540,7 +571,7 @@ namespace TBot.Bot
                     replyToTelegramMessageId,
                     textToMesh,
                     impersonateDevice,
-                    activeSession.ForceGatewayId);
+                    forceRelayGatewayIds: relayGatewayIds);
 
                 if (recipient.IsPublicChannel || recipient.RecipientPrivateChannelId != null)
                 {
@@ -569,7 +600,7 @@ namespace TBot.Bot
                                     replyToMeshMsgId,
                                     status,
                                     impersonateDevice: impersonateDevice,
-                                    deviceId: impersonateDevice == null? _options.MeshtasticNodeId : null);
+                                    deviceId: impersonateDevice == null ? _options.MeshtasticNodeId : null);
                             }
                             else if (recipient.RecipientPrivateChannelId != null)
                             {
@@ -713,7 +744,7 @@ namespace TBot.Bot
                     device.PublicKey,
                     meshShortMsg,
                     replyToMessageId: null,
-                    relayGatewayId: null,
+                    relayGatewayIds: null,
                     hopLimit: int.MaxValue);
             }
         }

@@ -88,7 +88,7 @@ namespace TBot
         public QueueResult SendPublicTextMessage(
             long newMessageId,
             string text,
-            long? relayGatewayId,
+            List<long> relayGatewayIds,
             int hopLimit,
             string publicChannelName,
             IRecipient recipient,
@@ -111,7 +111,7 @@ namespace TBot
                 NetworkId = recipient.NetworkId,
                 TextMessagesSent = 1,
             });
-            var delay = QueueMessage(envelope, recipient.NetworkId, MessagePriority.Normal, relayGatewayId);
+            var delay = QueueMessage(envelope, recipient.NetworkId, MessagePriority.Normal, relayGatewayIds);
             return new QueueResult
             {
                 MessageId = envelope.Packet.Id,
@@ -123,7 +123,7 @@ namespace TBot
             long newMessageId,
             string text,
             long? replyToMessageId,
-            long? relayGatewayId,
+            List<long> relayGatewayIds,
             int hopLimit,
             IRecipient channel,
             bool isEmoji = false)
@@ -141,7 +141,7 @@ namespace TBot
                 NetworkId = channel.NetworkId,
                 TextMessagesSent = 1,
             });
-            var delay = QueueMessage(envelope, channel.NetworkId, MessagePriority.Normal, relayGatewayId);
+            var delay = QueueMessage(envelope, channel.NetworkId, MessagePriority.Normal, relayGatewayIds);
             return new QueueResult
             {
                 MessageId = envelope.Packet.Id,
@@ -153,7 +153,7 @@ namespace TBot
             IRecipient recipient,
             string text,
             long? replyToMessageId,
-            long? relayGatewayId,
+            List<long> relayGatewayIds,
             int hopLimit)
         {
             if (recipient.RecipientDeviceId.HasValue)
@@ -164,7 +164,7 @@ namespace TBot
                     recipient.RecipientKey,
                     text,
                     replyToMessageId,
-                    relayGatewayId,
+                    relayGatewayIds,
                     hopLimit);
             }
             else if (recipient.RecipientPrivateChannelId.HasValue)
@@ -173,7 +173,7 @@ namespace TBot
                     GenerateNewMessageId(),
                     text,
                     replyToMessageId,
-                    relayGatewayId,
+                    relayGatewayIds,
                     hopLimit,
                     recipient);
             }
@@ -189,7 +189,7 @@ namespace TBot
             byte[] publicKey,
             string text,
             long? replyToMessageId,
-            long? relayGatewayId,
+            List<long> relayGatewayIds,
             int hopLimit,
             TimeSpan sendDelay = default,
             MessagePriority priority = MessagePriority.Normal)
@@ -200,7 +200,7 @@ namespace TBot
                 publicKey,
                 text,
                 replyToMessageId,
-                relayGatewayId,
+                relayGatewayIds,
                 hopLimit,
                 sendDelay: sendDelay,
                 priority: priority);
@@ -213,7 +213,7 @@ namespace TBot
             byte[] publicKey,
             string text,
             long? replyToMessageId,
-            long? relayGatewayId,
+            List<long> relayGatewayIds,
             int hopLimit,
             bool isEmoji = false,
             TimeSpan sendDelay = default,
@@ -239,7 +239,7 @@ namespace TBot
             return QueueMaybeWithDelay(envelope,
                 networkId,
                 priority,
-                relayGatewayId,
+                relayGatewayIds,
                 sendDelay);
         }
 
@@ -248,7 +248,7 @@ namespace TBot
             _cancellationTokenSource.Cancel();
         }
 
-        private QueueResult QueueMaybeWithDelay(ServiceEnvelope envelope, int networkId, MessagePriority priority, long? relayGatewayId, TimeSpan delay)
+        private QueueResult QueueMaybeWithDelay(ServiceEnvelope envelope, int networkId, MessagePriority priority, List<long> relayGatewayIds, TimeSpan delay)
         {
             if (delay > TimeSpan.Zero)
             {
@@ -257,7 +257,7 @@ namespace TBot
                     try
                     {
                         await Task.Delay(delay, _cancellationTokenSource.Token);
-                        QueueMessage(envelope, networkId, priority, relayGatewayId);
+                        QueueMessage(envelope, networkId, priority, relayGatewayIds);
                     }
                     catch (TaskCanceledException)
                     {
@@ -276,7 +276,7 @@ namespace TBot
             }
             else
             {
-                var actualDelay = QueueMessage(envelope, networkId, priority, relayGatewayId);
+                var actualDelay = QueueMessage(envelope, networkId, priority, relayGatewayIds);
                 return new QueueResult
                 {
                     MessageId = envelope.Packet.Id,
@@ -312,7 +312,7 @@ namespace TBot
             MeshMessage msg,
             Device device,
             PublicChannel devicePrimaryChannel,
-            long? relayGatewayId)
+            List<long> relayGatewayIds)
         {
             if (msg.To != _options.MeshtasticNodeId)
             {
@@ -348,7 +348,7 @@ namespace TBot
                 AckSent = 1
             });
 
-            QueueMessage(envelope, msg.NetworkId, MessagePriority.High, relayGatewayId);
+            QueueMessage(envelope, msg.NetworkId, MessagePriority.High, relayGatewayIds);
         }
 
         public static bool IsBroadcastDeviceId(long deviceId)
@@ -382,13 +382,13 @@ namespace TBot
                        traceRouteMsg.RequestId);
 
             var env = CreateMeshtasticEnvelope(packet, primartChannelName);
-            QueueMessage(env, primaryChannel.NetworkId, MessagePriority.High, outgoingGatewayNodeId);
+            QueueMessage(env, primaryChannel.NetworkId, MessagePriority.High, [outgoingGatewayNodeId]);
         }
 
         public void SendTraceRouteRequest(
             long messageId,
             long toDeviceId,
-            long? relayGatewayId,
+            List<long> relayGatewayIds,
             IRecipient primaryChannel,
             string primaryChannelName)
         {
@@ -406,11 +406,11 @@ namespace TBot
 
             var envelope = CreateMeshtasticEnvelope(packet, primaryChannelName);
 
-            QueueMessage(envelope, primaryChannel.NetworkId, MessagePriority.Normal, relayGatewayId);
+            QueueMessage(envelope, primaryChannel.NetworkId, MessagePriority.Normal, relayGatewayIds);
         }
 
         public void SendTraceRouteToUsResponse(TraceRouteMessage msg,
-            long? relayGatewayId,
+            List<long> relayGatewayIds,
             IRecipient primaryChannel,
             string primaryChannelName)
         {
@@ -453,12 +453,12 @@ namespace TBot
                 NetworkId = msg.NetworkId,
                 TraceRoutes = 1
             });
-            QueueMessage(envelope, msg.NetworkId, MessagePriority.Normal, relayGatewayId);
+            QueueMessage(envelope, msg.NetworkId, MessagePriority.Normal, relayGatewayIds);
         }
 
         public void NakNoPubKeyMeshtasticMessage(
             MeshMessage msg,
-            long? relayGatewayId,
+            List<long> relayGatewayIds,
             IRecipient primaryChannel)
         {
             var hopsForReply = msg.GetSuggestedReplyHopLimit();
@@ -468,7 +468,7 @@ namespace TBot
                 NetworkId = msg.NetworkId,
                 NakSent = 1
             });
-            QueueMessage(envelope, msg.NetworkId, MessagePriority.Normal, relayGatewayId);
+            QueueMessage(envelope, msg.NetworkId, MessagePriority.Normal, relayGatewayIds);
         }
 
 
@@ -476,14 +476,14 @@ namespace TBot
             ServiceEnvelope envelope,
             int networkId,
             MessagePriority messagePriority,
-            long? relayThroughGatewayId,
+            List<long> relayThroughGatewayIds,
             bool noUplink = false)
         {
             return localMessageQueueService.EnqueueMessage(new QueuedMessage
             {
                 Message = envelope,
                 NetworkId = networkId,
-                RelayThroughGatewayId = relayThroughGatewayId,
+                RelayThroughGatewayIds = relayThroughGatewayIds,
                 NoUplink = noUplink
             }, messagePriority);
         }
@@ -951,7 +951,7 @@ namespace TBot
             IRecipient primaryChannel,
             int hopLimit,
             long destinationDeviceId = BroadcastDeviceId,
-            long? relayThroughGatewayId = null)
+            List<long> relayThroughGatewayIds = null)
         {
             var packet = CreateTMeshVirtualNodeInfo(primaryChannel, hopLimit, destinationDeviceId);
             var envelope = CreateMeshtasticEnvelope(packet, primaryChannelName);
@@ -963,7 +963,7 @@ namespace TBot
                 destinationDeviceId == BroadcastDeviceId
                     ? MessagePriority.Normal
                     : MessagePriority.High,
-                relayThroughGatewayId);
+                relayThroughGatewayIds);
         }
 
         public void SendVirtualNodeInfo(
@@ -972,7 +972,7 @@ namespace TBot
            IRecipient primaryChannel,
            int hopLimit,
            long destinationDeviceId = BroadcastDeviceId,
-           long? relayThroughGatewayId = null)
+           List<long> relayThroughGatewayIds = null)
         {
             var packet = CreateGatewayVirtualNodeInfo(device, primaryChannel, hopLimit, destinationDeviceId);
             var envelope = CreateMeshtasticEnvelope(packet, primaryChannelName);
@@ -984,7 +984,7 @@ namespace TBot
                 destinationDeviceId == BroadcastDeviceId
                     ? MessagePriority.Normal
                     : MessagePriority.High,
-                relayThroughGatewayId);
+                relayThroughGatewayIds);
         }
 
         public void StoreNoDup(uint id)

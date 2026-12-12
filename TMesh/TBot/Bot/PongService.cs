@@ -131,7 +131,7 @@ namespace TBot.Bot
                                 device.PublicKey,
                                 replyText,
                                 cachedInfo.PongMessageId,
-                                replyGateway?.GatewayId,
+                                replyGateway?.GatewayIdAsList,
                                 replyGateway?.ReplyHopLimit ?? int.MaxValue);
 
                             return;

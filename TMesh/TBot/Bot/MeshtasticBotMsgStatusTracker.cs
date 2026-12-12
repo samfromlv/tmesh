@@ -44,7 +44,7 @@ namespace TBot.Bot
            int? replyToTelegramMsgId,
            string text,
            VirtualGatewayDevice impersonateDevice = null,
-           long? forceRelayGatewayId = null)
+           List<long> forceRelayGatewayIds = null)
         {
             var networkId = recipients.First().NetworkId;
             var status = new MeshtasticMessageStatus
@@ -117,7 +117,7 @@ namespace TBot.Bot
                             recipient.RecipientKey,
                             text,
                             replyToMeshMessageId,
-                            relayGatewayId: forceRelayGatewayId ?? deviceAndGatewayId?.GatewayId,
+                            relayGatewayIds: forceRelayGatewayIds ?? deviceAndGatewayId?.GatewayIdAsList,
                             hopLimit: deviceAndGatewayId?.ReplyHopLimit ?? int.MaxValue);
                 }
                 else if (recipient.RecipientPrivateChannelId != null)
@@ -126,7 +126,7 @@ namespace TBot.Bot
                             newMeshMessageId,
                             text,
                             replyToMeshMessageId,
-                            relayGatewayId: forceRelayGatewayId ?? deviceAndGatewayId?.GatewayId,
+                            relayGatewayIds: forceRelayGatewayIds ?? deviceAndGatewayId?.GatewayIdAsList,
                             hopLimit: deviceAndGatewayId?.ReplyHopLimit ?? int.MaxValue,
                             recipient);
                 }
@@ -135,7 +135,7 @@ namespace TBot.Bot
                     meshtasticService.SendPublicTextMessage(
                             newMeshMessageId,
                             text,
-                            relayGatewayId: forceRelayGatewayId ?? deviceAndGatewayId?.GatewayId,
+                            relayGatewayIds: forceRelayGatewayIds ?? deviceAndGatewayId?.GatewayIdAsList,
                             hopLimit: deviceAndGatewayId?.ReplyHopLimit ?? int.MaxValue,
                             recipient: recipient,
                             publicChannelName: (recipient as PublicChannel)?.Name ?? MeshtasticService.UnknownChannelName,
@@ -394,7 +394,7 @@ namespace TBot.Bot
                             primaryChannel,
                             item.GetSuggestedReplyHopLimit(),
                             item.DeviceId,
-                            GetReplyGatewayId(item));
+                            GetReplyGatewayIds(item));
                     }
                 }
 
@@ -404,11 +404,11 @@ namespace TBot.Bot
             }
         }
 
-        public long? GetReplyGatewayId(MeshMessage msg)
+        public List<long> GetReplyGatewayIds(MeshMessage msg)
         {
             if (msg.TMeshGatewayId.HasValue)
             {
-                return msg.TMeshGatewayId.Value;
+                return new List<long> { msg.TMeshGatewayId.Value };
             }
 
             if (msg.DecodedBy == null)
@@ -417,11 +417,11 @@ namespace TBot.Bot
             }
             else if (msg.DecodedBy.RecipientDeviceId.HasValue)
             {
-                return botCache.GetDeviceGateway(msg.DecodedBy.RecipientDeviceId.Value)?.GatewayId;
+                return botCache.GetDeviceGateway(msg.DecodedBy.RecipientDeviceId.Value)?.GatewayIdAsList;
             }
             else if (msg.DecodedBy.IsSingleDeviceChannel == true)
             {
-                return botCache.GetSingleDeviceChannelGateway(msg.DecodedBy.RecipientPrivateChannelId.Value)?.GatewayId;
+                return botCache.GetSingleDeviceChannelGateway(msg.DecodedBy.RecipientPrivateChannelId.Value)?.GatewayIdAsList;
             }
             return null;
         }
@@ -473,14 +473,13 @@ namespace TBot.Bot
         }
 
 
-
         public void SendMeshtasticMessageReactions(
            IEnumerable<IRecipient> recipients,
            long chatId,
            int replyToTelegramMsgId,
            string emojis,
            VirtualGatewayDevice impersonateDevice = null,
-           long? forceRelayGatewayId = null)
+           List<long> forceRelayGatewayIds = null)
         {
             var telMsgStatus = botCache.GetTelegramMessageStatus(chatId, replyToTelegramMsgId);
             if (telMsgStatus == null || telMsgStatus.MeshMessages == null)
@@ -525,7 +524,7 @@ namespace TBot.Bot
                             recipient.RecipientKey,
                             emojis,
                             replyToMeshMessageId,
-                            relayGatewayId: forceRelayGatewayId ?? deviceAndGatewayId?.GatewayId,
+                            relayGatewayIds: forceRelayGatewayIds ?? deviceAndGatewayId?.GatewayIdAsList,
                             hopLimit: deviceAndGatewayId?.ReplyHopLimit ?? int.MaxValue,
                             isEmoji: true);
                 }
@@ -535,7 +534,7 @@ namespace TBot.Bot
                             newMeshMessageId,
                             emojis,
                             replyToMeshMessageId,
-                            relayGatewayId: forceRelayGatewayId ?? deviceAndGatewayId?.GatewayId,
+                            relayGatewayIds: forceRelayGatewayIds ?? deviceAndGatewayId?.GatewayIdAsList,
                             hopLimit: deviceAndGatewayId?.ReplyHopLimit ?? int.MaxValue,
                             recipient,
                             isEmoji: true);
@@ -545,7 +544,7 @@ namespace TBot.Bot
                     meshtasticService.SendPublicTextMessage(
                             newMeshMessageId,
                             emojis,
-                            relayGatewayId: forceRelayGatewayId ?? deviceAndGatewayId?.GatewayId,
+                            relayGatewayIds: forceRelayGatewayIds ?? deviceAndGatewayId?.GatewayIdAsList,
                             hopLimit: deviceAndGatewayId?.ReplyHopLimit ?? int.MaxValue,
                             recipient: recipient,
                             publicChannelName: (recipient as PublicChannel)?.Name ?? MeshtasticService.UnknownChannelName,

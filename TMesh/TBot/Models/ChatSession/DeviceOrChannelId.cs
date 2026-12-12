@@ -14,6 +14,7 @@ namespace TBot.Models.ChatSession
 
         public long? ImpersonateGatewayId { get; set; }
         public long? ForceGatewayId { get; set; }
+        public long? ForceAllGatewaysFromChatId { get; set; }
         public DateTime LastRefreshed { get; set; }
     }
 }

@@ -10,7 +10,7 @@ namespace TBot.Models.Queue
 
         public bool NoUplink { get; set; }
 
-        public long? RelayThroughGatewayId { get; set; }
+        public List<long> RelayThroughGatewayIds { get; set; }
 
     }
 }

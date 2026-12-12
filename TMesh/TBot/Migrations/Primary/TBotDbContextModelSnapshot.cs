@@ -100,6 +100,9 @@ namespace TBot.Migrations.Primary
                     b.Property<DateTime>("ExpirationDate")
                         .HasColumnType("TEXT");
 
+                    b.Property<long?>("ForceAllGatewaysFromChatId")
+                        .HasColumnType("INTEGER");
+
                     b.Property<long?>("ForceGatewayId")
                         .HasColumnType("INTEGER");
 

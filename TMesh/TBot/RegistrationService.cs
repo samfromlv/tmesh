@@ -704,6 +704,17 @@ namespace TBot
                 .FirstOrDefaultAsync(g => g.DeviceId == gatewayId);
         }
 
+        public async Task<List<long>> GetGatewayIdsRegisteredInChat(long chatId)
+        {
+            var devRegs = await GetDeviceKeysByChatIdCached(chatId);
+            var allGateways = await GetGatewaysCached();
+
+            return devRegs
+                .Where(d => allGateways.ContainsKey(d.DeviceId))
+                .Select(d => d.DeviceId)
+                .ToList();
+        }
+
         public Task<Dictionary<long, GatewayInfo>> GetGatewaysCached()
         {
             return memoryCache.GetOrCreateAsync($"GatewayNodeIds", async entry =>

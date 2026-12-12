@@ -12,5 +12,7 @@ namespace TBot.Models
         public long GatewayId { get; set; }
 
         public int ReplyHopLimit { get; set; }
+
+        public List<long> GatewayIdAsList => new List<long> { GatewayId };
     }
 }

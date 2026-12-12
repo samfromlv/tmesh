@@ -17,6 +17,7 @@ namespace TBot.Database.Models
 
         public long? ImpersonateDeviceId { get; set; }
         public long? ForceGatewayId { get; set; }
+        public long? ForceAllGatewaysFromChatId { get; set; }
 
         public DateTime ExpirationDate { get; set; }
     }

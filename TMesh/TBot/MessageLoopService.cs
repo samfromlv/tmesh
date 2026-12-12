@@ -209,7 +209,7 @@ public class MessageLoopService(
                     meshtasticService.SendPublicTextMessage(
                         newMsgId,
                         text,
-                        relayGatewayId: null,
+                        relayGatewayIds: null,
                         hopLimit: int.MaxValue,
                         publicChannelName: channel.Name,
                         recipient: channel);
@@ -312,7 +312,7 @@ public class MessageLoopService(
                     device.PublicKey,
                     meshShortMsg,
                     replyToMessageId: null,
-                    relayGatewayId: null,
+                    relayGatewayIds: null,
                     hopLimit: int.MaxValue);
             }
         }
@@ -334,18 +334,31 @@ public class MessageLoopService(
 
     private async Task LocalMessageQueueService_SendMessage(DataEventArgs<QueuedMessage> arg)
     {
-        var relayThroughGatewayId = arg.Data.RelayThroughGatewayId;
-        if (relayThroughGatewayId.HasValue && !_gatewayLookup.ContainsKey(relayThroughGatewayId.Value))
-        {
-            relayThroughGatewayId = null;
-        }
-
         meshtasticService.StoreNoDup(arg.Data.Message.Packet.Id);
 
-        await mqttService.PublishMeshtasticMessage(
-            arg.Data.NetworkId,
-            arg.Data.Message,
-            relayThroughGatewayId);
+        if (arg.Data.RelayThroughGatewayIds != null)
+        {
+            foreach (var gwId in arg.Data.RelayThroughGatewayIds)
+            {
+                if (!_gatewayLookup.ContainsKey(gwId))
+                {
+                    continue;
+                }
+                await mqttService.PublishMeshtasticMessage(
+                    arg.Data.NetworkId,
+                    arg.Data.Message,
+                    gwId);
+            }
+
+            return;
+        }
+        else
+        {
+            await mqttService.PublishMeshtasticMessage(
+               arg.Data.NetworkId,
+               arg.Data.Message,
+               null);
+        }
 
         if (
             mapMqttService.UplinkEnabled
@@ -927,7 +940,7 @@ public class MessageLoopService(
                     outgoing,
                     networkId,
                     MessagePriority.High,
-                    relayThroughGatewayId: outGoingGatewayId,
+                    relayThroughGatewayIds: outGoingGatewayId.HasValue ? [outGoingGatewayId.Value] : null,
                     noUplink: true);
 
                 return true;
@@ -1310,7 +1323,7 @@ public class MessageLoopService(
                     var channels = await registrationService.GetPublicChannelsByNetworkAsync(gwInfo.networkId);
                     foreach (var channel in channels.Where(x => x.IsPrimary || x.SendNodeInfoOnSecondary))
                     {
-                        meshtasticService.SendVirtualNodeInfo(channel.Name, channel, int.MaxValue, gatewayId, gatewayId);
+                        meshtasticService.SendVirtualNodeInfo(channel.Name, channel, int.MaxValue, gatewayId, [gatewayId]);
                     }
                     var botService = scope.ServiceProvider.GetRequiredService<TgBotService>();
                     await botService.NotifyNewGatewaySeen(gatewayId);

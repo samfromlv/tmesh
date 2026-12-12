@@ -788,7 +788,7 @@ namespace TBot.Bot
 
             botCache.StoreTraceRouteChat(msgId, chatId);
 
-            meshtasticService.SendTraceRouteRequest(msgId, parsedNodeId, deviceGateway?.GatewayId, primaryChannel, primaryChannel.Name);
+            meshtasticService.SendTraceRouteRequest(msgId, parsedNodeId, deviceGateway?.GatewayIdAsList, primaryChannel, primaryChannel.Name);
 
             var hexId = MeshtasticService.GetMeshtasticNodeHexId(parsedNodeId);
 
@@ -1177,7 +1177,7 @@ namespace TBot.Bot
             meshtasticService.SendPublicTextMessage(
                 newMsgId,
                 announcement,
-                relayGatewayId: null,
+                relayGatewayIds: null,
                 hopLimit: int.MaxValue,
                 publicChannelName: channelName,
                 recipient: channel);
@@ -1236,7 +1236,6 @@ namespace TBot.Bot
                     return TgResult.Ok;
                 }
             }
-
 
             var fromGatewayIdStr = remainingCmd.Split(' ', StringSplitOptions.RemoveEmptyEntries)
                 .FirstOrDefault(s => s.StartsWith("fromGatewayId=", StringComparison.OrdinalIgnoreCase))?
@@ -1445,7 +1444,7 @@ namespace TBot.Bot
             meshtasticService.SendPublicTextMessage(
                 newMsgId,
                 announcement,
-                relayGatewayId: null,
+                relayGatewayIds: null,
                 hopLimit: int.MaxValue,
                 publicChannelName: primaryChannel.Name,
                 recipient: primaryChannel);
@@ -1572,7 +1571,7 @@ namespace TBot.Bot
                      deviceKey.PublicKey,
                         msg.Text,
                         replyToMessageId: null,
-                        relayGatewayId: botCache.GetDeviceGateway(deviceKey.DeviceId)?.GatewayId,
+                        relayGatewayIds: botCache.GetDeviceGateway(deviceKey.DeviceId)?.GatewayIdAsList,
                         hopLimit: int.MaxValue,
                         priority: MessagePriority.Low
                     );

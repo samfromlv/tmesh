@@ -86,7 +86,7 @@ namespace TBot.Bot
                 }
             }
 
-            meshtasticService.NakNoPubKeyMeshtasticMessage(message, meshSender.GetReplyGatewayId(message), primaryChannel);
+            meshtasticService.NakNoPubKeyMeshtasticMessage(message, meshSender.GetReplyGatewayIds(message), primaryChannel);
         }
 
         private async Task ProcessInboundDeviceMetricsMessage(DeviceMetricsMessage message)
@@ -154,7 +154,7 @@ namespace TBot.Bot
                     message,
                     device,
                     devicePublicChannel,
-                    meshSender.GetReplyGatewayId(message));
+                    meshSender.GetReplyGatewayIds(message));
             }
             logger.LogDebug("Processing inbound Meshtastic message: {Message}", message);
             device.LocationUpdatedUtc = DateTime.UtcNow;
@@ -311,7 +311,7 @@ namespace TBot.Bot
                         device.PublicKey,
                         pongReply,
                         replyToMessageId: null,//Message is from public channel and we are sending direct reply, so no replyToMessageId
-                        relayGatewayId: meshSender.GetReplyGatewayId(message),
+                        relayGatewayIds: meshSender.GetReplyGatewayIds(message),
                         hopLimit: message.GetSuggestedReplyHopLimit());
 
                     meshtasticService.AddStat(new Shared.Models.MeshStat
@@ -354,7 +354,7 @@ namespace TBot.Bot
                     meshtasticService.SendPublicTextMessage(
                         newMessageId: newMsgId,
                         text: _options.Texts.FakeMessageWarningReply,
-                        relayGatewayId: null,
+                        relayGatewayIds: null,
                         hopLimit: int.MaxValue,
                         publicChannelName: message.DecodedBy is PublicChannel pc
                             ? pc.Name
@@ -392,7 +392,7 @@ namespace TBot.Bot
                 recipient,
                 helpText,
                 replyToMessageId: msg.Id,
-                relayGatewayId: meshSender.GetReplyGatewayId(msg),
+                relayGatewayIds: meshSender.GetReplyGatewayIds(msg),
                 hopLimit: msg.GetSuggestedReplyHopLimit());
         }
 
@@ -458,7 +458,7 @@ namespace TBot.Bot
                             channel,
                             $"Invalid code. To approve reply with code {pendingRequest.Code}.",
                             replyToMessageId: message.Id,
-                            relayGatewayId: meshSender.GetReplyGatewayId(message),
+                            relayGatewayIds: meshSender.GetReplyGatewayIds(message),
                             hopLimit: message.GetSuggestedReplyHopLimit());
 
                         return;
@@ -485,7 +485,7 @@ namespace TBot.Bot
                         pongMsgId,
                         GetPingReplyText(network),
                         replyToMessageId: message.Id,
-                        relayGatewayId: meshSender.GetReplyGatewayId(message),
+                        relayGatewayIds: meshSender.GetReplyGatewayIds(message),
                         hopLimit: message.GetSuggestedReplyHopLimit(),
                         channel);
 
@@ -541,7 +541,7 @@ namespace TBot.Bot
                     MeshtasticService.GetNextMeshtasticMessageId(),
                     "✓",
                     message.Id,
-                    relayGatewayId: meshSender.GetReplyGatewayId(message),
+                    relayGatewayIds: meshSender.GetReplyGatewayIds(message),
                     hopLimit: message.GetSuggestedReplyHopLimit(),
                     channel,
                     isEmoji: true);
@@ -573,7 +573,7 @@ namespace TBot.Bot
                 throw new InvalidOperationException("Device cannot be null for Text messages");
             }
 
-            if (message.NeedAck 
+            if (message.NeedAck
                 && message.To == _options.MeshtasticNodeId)
             {
                 var devicePublicChannel =
@@ -585,7 +585,7 @@ namespace TBot.Bot
                     message,
                     device,
                     devicePublicChannel,
-                    meshSender.GetReplyGatewayId(message));
+                    meshSender.GetReplyGatewayIds(message));
             }
 
             string cmdText = null;
@@ -614,7 +614,7 @@ namespace TBot.Bot
                         device.PublicKey,
                         $"Use /chat @<tg_username> or /chat <tg_group_name>",
                         replyToMessageId: message.Id,
-                        relayGatewayId: meshSender.GetReplyGatewayId(message),
+                        relayGatewayIds: meshSender.GetReplyGatewayIds(message),
                         hopLimit: message.GetSuggestedReplyHopLimit());
                 }
             }
@@ -634,7 +634,7 @@ namespace TBot.Bot
                     device.PublicKey,
                     _options.Texts.PongsDisabled ?? "Pongs disabled. Use /enablepongs to re-enable.",
                     replyToMessageId: message.Id,
-                    relayGatewayId: meshSender.GetReplyGatewayId(message),
+                    relayGatewayIds: meshSender.GetReplyGatewayIds(message),
                     hopLimit: message.GetSuggestedReplyHopLimit());
                 return;
             }
@@ -648,7 +648,7 @@ namespace TBot.Bot
                     device.PublicKey,
                     _options.Texts.PongsEnabled ?? "Pongs enabled.",
                     replyToMessageId: message.Id,
-                    relayGatewayId: meshSender.GetReplyGatewayId(message),
+                    relayGatewayIds: meshSender.GetReplyGatewayIds(message),
                     hopLimit: message.GetSuggestedReplyHopLimit());
                 return;
             }
@@ -679,7 +679,7 @@ namespace TBot.Bot
                             device.PublicKey,
                             $"Invalid code. To approve reply with code {pendingRequest.Code}, 'no' to reject.",
                             replyToMessageId: message.Id,
-                            relayGatewayId: meshSender.GetReplyGatewayId(message),
+                            relayGatewayIds: meshSender.GetReplyGatewayIds(message),
                             hopLimit: message.GetSuggestedReplyHopLimit());
                         return;
                     }
@@ -710,7 +710,7 @@ namespace TBot.Bot
                         device.PublicKey,
                         noPongsReply,
                         replyToMessageId: message.Id,
-                        relayGatewayId: meshSender.GetReplyGatewayId(message),
+                        relayGatewayIds: meshSender.GetReplyGatewayIds(message),
                         hopLimit: message.GetSuggestedReplyHopLimit());
                 }
                 else
@@ -724,7 +724,7 @@ namespace TBot.Bot
                         device.PublicKey,
                         GetPingReplyText(network),
                         replyToMessageId: message.Id,
-                        relayGatewayId: meshSender.GetReplyGatewayId(message),
+                        relayGatewayIds: meshSender.GetReplyGatewayIds(message),
                         hopLimit: message.GetSuggestedReplyHopLimit());
 
                     meshtasticService.AddStat(new Shared.Models.MeshStat
@@ -867,7 +867,7 @@ namespace TBot.Bot
         {
             if (message.WantsResponse)
             {
-                meshtasticService.SendTraceRouteToUsResponse(message, meshSender.GetReplyGatewayId(message), primaryChannel, primaryChannel.Name);
+                meshtasticService.SendTraceRouteToUsResponse(message, meshSender.GetReplyGatewayIds(message), primaryChannel, primaryChannel.Name);
             }
             var device = await registrationService.GetDeviceAsync(message.DeviceId);
             if (device == null)
@@ -916,7 +916,7 @@ namespace TBot.Bot
             if (message.NeedAck && message.To == _options.MeshtasticNodeId)
             {
                 var devicePublicChannel = publicChannel;
-                if (devicePublicChannel == null 
+                if (devicePublicChannel == null
                     && res.device.NodeInfoOnPublicChannelId != null)
                 {
                     devicePublicChannel = await registrationService.GetPublicChannelByIdCachedAsync(res.device.NodeInfoOnPublicChannelId.Value);
@@ -925,7 +925,7 @@ namespace TBot.Bot
                   message,
                   res.device,
                   devicePublicChannel,
-                  meshSender.GetReplyGatewayId(message));
+                  meshSender.GetReplyGatewayIds(message));
             }
 
             if (res.res == SaveResult.Inserted)
@@ -968,7 +968,7 @@ namespace TBot.Bot
                          primaryChannel,
                          message.GetSuggestedReplyHopLimit(),
                          destinationDeviceId: message.DeviceId,
-                         meshSender.GetReplyGatewayId(message));
+                         meshSender.GetReplyGatewayIds(message));
 
                     meshtasticService.SendDirectTextMessage(
                         message.DeviceId,
@@ -976,7 +976,7 @@ namespace TBot.Bot
                         message.PublicKey,
                         messageText,
                         replyToMessageId: null,
-                        relayGatewayId: meshSender.GetReplyGatewayId(message),
+                        relayGatewayIds: meshSender.GetReplyGatewayIds(message),
                         hopLimit: message.GetSuggestedReplyHopLimit(),
                         sendDelay: TimeSpan.FromSeconds(10));
 
@@ -1046,7 +1046,7 @@ namespace TBot.Bot
                 device.PublicKey,
                 text,
                 replyToMessageId: message.Id,
-                relayGatewayId: meshSender.GetReplyGatewayId(message),
+                relayGatewayIds: meshSender.GetReplyGatewayIds(message),
                 hopLimit: message.GetSuggestedReplyHopLimit());
         }
 
@@ -1187,7 +1187,7 @@ namespace TBot.Bot
                     recipient,
                     msg,
                     replyToMessageId: message.Id,
-                    relayGatewayId: meshSender.GetReplyGatewayId(message),
+                    relayGatewayIds: meshSender.GetReplyGatewayIds(message),
                     hopLimit: message.GetSuggestedReplyHopLimit());
                 return;
             }
@@ -1202,7 +1202,7 @@ namespace TBot.Bot
                     recipient,
                     $"Chat with {chatName} is ended",
                     replyToMessageId: message.Id,
-                    relayGatewayId: meshSender.GetReplyGatewayId(message),
+                    relayGatewayIds: meshSender.GetReplyGatewayIds(message),
                     hopLimit: message.GetSuggestedReplyHopLimit());
 
                 var recipientName = await GetRecipientName(recipient);
@@ -1227,7 +1227,7 @@ namespace TBot.Bot
                     recipient,
                     "Multiple chat sessions, please specify which to end",
                     replyToMessageId: message.Id,
-                    relayGatewayId: meshSender.GetReplyGatewayId(message),
+                    relayGatewayIds: meshSender.GetReplyGatewayIds(message),
                     hopLimit: message.GetSuggestedReplyHopLimit());
             }
         }
@@ -1246,7 +1246,7 @@ namespace TBot.Bot
                       ? "❌ Telegram user not found or not registered with TMesh."
                       : $"❌ Telegram group not found or not registered with TMesh.",
                     replyToMessageId: message.Id,
-                    relayGatewayId: meshSender.GetReplyGatewayId(message),
+                    relayGatewayIds: meshSender.GetReplyGatewayIds(message),
                     hopLimit: message.GetSuggestedReplyHopLimit());
                 return;
             }
@@ -1259,7 +1259,7 @@ namespace TBot.Bot
                     recipient,
                     $"❌ Chat is disabled. Please reactivate the chat with /start command in Telegram.",
                     replyToMessageId: message.Id,
-                    relayGatewayId: meshSender.GetReplyGatewayId(message),
+                    relayGatewayIds: meshSender.GetReplyGatewayIds(message),
                     hopLimit: message.GetSuggestedReplyHopLimit());
                 return;
             }
@@ -1311,7 +1311,7 @@ namespace TBot.Bot
                        recipient,
                        meshMsgText,
                        replyToMessageId: message.Id,
-                       relayGatewayId: meshSender.GetReplyGatewayId(message),
+                       relayGatewayIds: meshSender.GetReplyGatewayIds(message),
                        hopLimit: message.GetSuggestedReplyHopLimit());
 
                 return;
@@ -1350,7 +1350,7 @@ namespace TBot.Bot
                        recipient,
                        meshMsgText,
                        replyToMessageId: message.Id,
-                       relayGatewayId: meshSender.GetReplyGatewayId(message),
+                       relayGatewayIds: meshSender.GetReplyGatewayIds(message),
                        hopLimit: message.GetSuggestedReplyHopLimit());
             }
             else
@@ -1378,7 +1378,7 @@ namespace TBot.Bot
                     recipient,
                     meshMsgText,
                     replyToMessageId: message.Id,
-                    relayGatewayId: meshSender.GetReplyGatewayId(message),
+                    relayGatewayIds: meshSender.GetReplyGatewayIds(message),
                     hopLimit: message.GetSuggestedReplyHopLimit());
             }
         }
@@ -1405,7 +1405,7 @@ namespace TBot.Bot
                         other,
                         $"❌ Chat with {chatName} is ended",
                         replyToMessageId: null,
-                        relayGatewayId: gatewayId,
+                        relayGatewayIds: gatewayId.HasValue ? [gatewayId.Value] : null,
                         hopLimit: int.MaxValue);
                 }
             }
@@ -1469,7 +1469,7 @@ namespace TBot.Bot
                 recipient,
                 meshMsgText,
                 replyToMessageId: message.Id,
-                relayGatewayId: meshSender.GetReplyGatewayId(message),
+                relayGatewayIds: meshSender.GetReplyGatewayIds(message),
                 hopLimit: message.GetSuggestedReplyHopLimit());
         }
 

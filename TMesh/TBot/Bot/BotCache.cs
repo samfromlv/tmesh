@@ -63,6 +63,7 @@ namespace TBot.Bot
                     ChannelId = session.ChannelId,
                     PublicChannelId = session.PublicChannelId,
                     ForceGatewayId = session.ForceGatewayId,
+                    ForceAllGatewaysFromChatId = session.ForceAllGatewaysFromChatId,
                     ImpersonateGatewayId = session.ImpersonateDeviceId
                 };
                 StoreChatSessionInCache(session.ChatId, id);
@@ -398,6 +399,7 @@ namespace TBot.Bot
             chatSession.PublicChannelId = id.PublicChannelId;
             chatSession.ImpersonateDeviceId = id.ImpersonateGatewayId;
             chatSession.ForceGatewayId = id.ForceGatewayId;
+            chatSession.ForceAllGatewaysFromChatId = id.ForceAllGatewaysFromChatId;
             await db.SaveChangesAsync();
         }
 
